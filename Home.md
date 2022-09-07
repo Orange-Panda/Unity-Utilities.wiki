@@ -5,18 +5,18 @@ This wiki is currently under construction!
 # Table of Contents
 
 ## Game Systems
-- [Time Manager](Time-Manager.md)
-- [Encryption](Encryption.md)
-- [Game Files](Game-File.md)
-- [Lookup Tables](Lookup-Table.md)
+- [Time Manager](Time-Manager)
+- [Encryption](Encryption)
+- [Game Files](Game-File)
+- [Lookup Tables](Lookup-Table)
 
 ## UI (Canvas)
-- [Aspect Ratio Calculator](Aspect-Ratio-Calculator.md)
-- [Auto Scroll](Auto-Scroll.md)
-- [Confirmation Windows](Confirmation-Window.md)
-- [Overlays](Overlays.md)
-- [UI Groups](UI-Groups.md)
+- [Aspect Ratio Calculator](Aspect-Ratio-Calculator)
+- [Auto Scroll](Auto-Scroll)
+- [Confirmation Windows](Confirmation-Window)
+- [Overlays](Overlays)
+- [UI Groups](UI-Groups)
 
 ## Optimization
-- [Object Pooling](Object-Pooling.md)
-- [Yield Caching](Yielders.md)
+- [Object Pooling](Object-Pooling)
+- [Yield Caching](Yielders)
