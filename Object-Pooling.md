@@ -12,17 +12,19 @@ When the object is first instantiated it is `Populated` into the pool. This will
 If a poolable item is ever properly destroyed it will be `Returned` to the pool if currently active and then `Disposed` of.
 
 ```mermaid
-graph TD;
-	Population-->Pool
-	Pool-->Retrieve
-	Return-->Pool
-	Pool-->Dispose
+stateDiagram-v2
+  Active: Active Scene
+  Inactive: Inactive Object Pool
+  [*] --> Inactive: Populate 
+  Inactive --> Active: Retrieve
+  Active --> Inactive: Return
+  Inactive --> [*]: Dispose
 ```
 
 ### Practicality of the Lifecycle
 Given this lifecycle you can consider these states as practically:
 - `Populate` - The game object has been created for the very first time. Generic initialization such as GetComponent and likewise can be included here.
-- `Retrieve` - The game object has been 'instantiated'. This can occur any number of times and logic here should initialize the object for this particular iteration of it such as resetting timers or such values. 
+- `Retrieve` - The game object has been 'instantiated'. This can occur any number of times as the object is reused. Thus, logic here should initialize the object for this particular iteration of it such as resetting timers or setting unique values.
 - `Return` - The game object is done being used in the scene. This should clean up any state that shouldn't carry over into the next iteration of the object.
 - `Dispose` - The game object is being destroyed, never to be used again. If you subscribed to any events in `Populate` this is a good place to unsubscribe.
 
