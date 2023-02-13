@@ -1,15 +1,21 @@
 # Introduction
-Object Pooling is a optimization system which will allows for the recycling of game objects without having to destroy and instantiate them. This is particularly useful for games which have a lot of quickly created and destroyed objects such as 'bullet hell' games that have significant amount of projectiles. 
+Object Pooling is an optimization system which supports the recycling of game objects without destroying and instantiating them. This can optimize performance in certain scenarios because the game does not have to clean up as much behind the scenes when game objects are destroyed.
 
 ## Design Overview
-The design of the system is the followingL
+The design of the system is the following:
 - `Poolable` - A component that must be attached to a game object you wish to keep in the Object Pool system.
-- `ObjectPool` - A static class which manages all `Poolable` game objects which are created using it's own but identical `Instantiate` command. Do not use the standard game object's `Instantiate` command for `Poolable` game objects.
+- `ObjectPool` - A static class which manages all `Poolable` game objects which are created using it's own but `Instantiate` method. This commands is mostly identical to the regular `Instantiate` method regarding parameters. You are **required** to use `ObjectPool.Instantiate` when creating pooled game objects for them to be managed by the ObjectPool system.
 
 ## The Object Pool Lifecycle
-When the object is first instantiated it is `Populated` into the pool. This will only occur once when it is initially created. After it is populated it is then `Retrieved` from the pool into the active scene. At any point, according to your own application logic, the object will be `Returned` to the pool when it is done being used, where it will be inactive. The next time an poolable prefab is instantiated it will prioritize `Retrieving` an item from the pool rather than creating a new one. 
+1. When `ObjectPool.Instantiate` is invoked it will search the current object pool for any inactive objects to reuse. If none are present it will `Populate` a new game object into the pool by traditionally instantiating it. 
+    1. Population only occurs once for a particular game object throughout its lifecycle occurring when it is first created.
+2. When a game object from the pool enters the active scene it is `Retrieved` from the pool. 
+    1. This occurs each time the object is reused. It is ensured to be invoked every single time the object is "instantiated" by `ObjectPool.Instantiate`
+3. At some point, dependent on your own application logic, the object will be `Returned` to the pool when it is done being used, where it will be inactive until reused or disposed of.
+    1. The next time `ObjectPool.Instantiate` is used it will `Retrieve` an inactive item from the pool if one is present rather than creating a new one.
+4. If a pooled object is destroyed by any means including the native Destroy method, the scene unloading, or flushing the inactive object pool: the poolable will be `Disposed` removing it from the object pool system. This occurs once at the very end of the object's life cycle.
+    1. If a poolable object is still active it will first be `Returned` to the inactive pool before being immediately disposed of.
 
-If a poolable item is ever properly destroyed it will be `Returned` to the pool if currently active and then `Disposed` of.
 
 ```mermaid
 stateDiagram-v2
@@ -22,11 +28,31 @@ stateDiagram-v2
 ```
 
 ### Practicality of the Lifecycle
-Given this lifecycle you can consider these states as practically:
+Given this lifecycle you can consider these states practically as:
 - `Populate` - The game object has been created for the very first time. Generic initialization such as GetComponent and likewise can be included here.
 - `Retrieve` - The game object has been 'instantiated'. This can occur any number of times as the object is reused. Thus, logic here should initialize the object for this particular iteration of it such as resetting timers or setting unique values.
-- `Return` - The game object is done being used in the scene. This should clean up any state that shouldn't carry over into the next iteration of the object.
-- `Dispose` - The game object is being destroyed, never to be used again. If you subscribed to any events in `Populate` this is a good place to unsubscribe.
+- `Return` - The game object is done being used in the scene. This should clean up any state that shouldn't carry over into the next iteration of the object or inform other behaviors that this object should no longer be used.
+- `Dispose` - The game object is being destroyed, never to be used again. If you subscribed to any events in `Populate` this is a good place to unsubscribe. This may occur in the OnDestroy call stack so avoid doing anything in here you wouldn't also do in OnDestroy otherwise.
+
+# Pool Limit Behaviors
+Sometimes you want to prevent the Pool of a certain type of object from getting to large. In order to do so each `Poolable` has a `Limit Capacity Limit Behavior` which defines what it should do when the pool has reached a certain capacity. The behaviors are as follows:
+- `None` - Will never automatically manage the capacity of the pool.
+- `Dispose on Return` - After an object is returned: if the inactive object pool is too large it will then be immediately disposed.
+- `Retrieve Oldest Active` - When the number of active/inactive objects is reached: instantiating a new object will immediately **retrieve** the oldest active object *without* returning it to the pool.
+- `Recycle Oldest Active` - When the number of active/inactive objects is reached: instantiating a new object will immediately **return** it to the pool and **then retrieve** it.
+- `Reject Population` - When the pool is at capacity, do nothing and return null to the instantiation request.
+- `Throw Exception` - When the pool is at capacity, throw an exception on instantiation request.
+
+# When to Use Object Pool
+- You are going to be frequently instantiating the same template game object repeatedly such as:
+    - A bullet hell game where you are constantly creating a destroying projectiles
+    - Particle effects or visual effects that occur repeatedly as one shots such as splashes, explosions, or sparkles.
+
+# When Not to Use Object Pool
+- You don't expect an object to ever go through the `Retrieve` -> `Return` cycle at least 3 times.
+- References to your game object are sensitive and can't know when an object has been returned.
+    - This is to say that a pooled object will have the same unity instance ID throughout its entire life and therefore other non-local behaviors that reference a component or the game object itself need to be conscious of the state of the pooled object.
+- The added complexity of working with the object pool is simply not worth it.
 
 # Example - Projectile Pooling
 For this example we are going to create a system that will pool projectiles in a shooter game. 
@@ -139,12 +165,3 @@ public class ProjectileEmitter : MonoBehaviour
 
 ## Testing the Object Pool
 With the `Poolable Projectile` prefab assigned to the Emitter `projectileTemplate` enter play mode and left click in the game window. Looking in the Hierarchy you can see the projectiles being created and reused. 
-
-# Pool Limit Behaviors
-Sometimes you want to prevent the Pool of a certain type of object from getting to large. In order to do so each `Poolable` has a `Limit Capacity Limit Behavior` which defines what it should do when the pool has reached a certain capacity. The behaviors are as follows:
-- `None` - Will never automatically manage the capacity of the pool.
-- `Dispose on Return` - After an object is returned: if the inactive object pool is too large it will then be immediately disposed.
-- `Retrieve Oldest Active` - When the number of active/inactive objects is reached: instantiating a new object will immediately **retrieve** the oldest active object *without* returning it to the pool.
-- `Recycle Oldest Active` - When the number of active/inactive objects is reached: instantiating a new object will immediately **return** it to the pool and **then retrieve** it.
-- `Reject Population` - When the pool is at capacity, do nothing and return null to the instantiation request.
-- `Throw Exception` - When the pool is at capacity, throw an exception on instantiation request.
